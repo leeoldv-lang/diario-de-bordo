@@ -142,6 +142,42 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
 .ver{font-size:12.5px;color:var(--ink-2);margin:4px 0 12px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+.cats{display:flex;flex-direction:column;gap:10px}
+.cat{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+.cat .top{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.cat .top span:last-child{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700}
+.cat .top small{font-weight:400;color:var(--ink-2)}
+.cat .meter{height:8px;margin-top:8px}
+#report{display:none}
+@media print{
+ @page{size:A4;margin:14mm}
+ html,body{background:#fff!important;color:#000!important}
+ body{font:10.5pt/1.4 Inter,Arial,sans-serif}
+ main,.toast{display:none!important}
+ #report{display:block;color:#14213D}
+ #report h1{font:700 20pt 'Space Grotesk',Arial,sans-serif;margin:0 0 2mm;color:#14213D}
+ #report h2{font:700 13pt 'Space Grotesk',Arial,sans-serif;margin:7mm 0 2.5mm;color:#14213D;break-after:avoid}
+ #report h2 span{font:500 10pt Inter,Arial,sans-serif;color:#44506A;margin-left:6px}
+ .rp-sub{margin:0 0 2mm;color:#44506A;font-size:10pt}
+ .rp-kpi{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #bbb;margin-top:4mm}
+ .rp-kpi div{padding:3mm;border-left:1px solid #bbb}.rp-kpi div:first-child{border-left:0}
+ .rp-kpi small{display:block;color:#44506A;font-size:9pt}.rp-kpi b{font:700 15pt 'Space Grotesk',Arial,sans-serif}
+ .rp-t{width:100%;border-collapse:collapse;font-size:10pt}
+ .rp-t th{background:#14213D;color:#fff;text-align:left;padding:2mm;font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .rp-t td{padding:2mm;border-bottom:1px solid #ccc;vertical-align:top}
+ .rp-t tr{break-inside:avoid}
+ .rp-t tr:nth-last-child(2){break-after:avoid}
+ .rp-t td{padding:1.7mm 2mm}
+ .rp-t .n{text-align:right;white-space:nowrap}
+ .rp-t tr.total td{font-weight:700;border-top:2px solid #14213D;background:#f1f1f1;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .rp-t .tm{white-space:nowrap;width:22mm;color:#44506A;font-weight:600}
+ .rp-t .ck{width:8mm}
+ .bx{display:inline-block;width:4.5mm;height:4.5mm;border:1.3px solid #14213D;border-radius:1mm}
+ .rp-leg{break-inside:avoid}
+ .rp-foot{margin-top:6mm;color:#44506A;font-size:9pt}
+ .over{color:#B3261E!important}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -204,12 +240,19 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
     <p class="summary-note">Previsto = combustível + pedágio do roteiro (gasolina R$ 6,50/l). Outros = comida, pet, hospedagem etc.</p>
   </section>
 
+  <section aria-labelledby="h-cat">
+    <h2 id="h-cat">Gastos por categoria</h2>
+    <div class="cats" id="cats"></div>
+  </section>
+
   <section aria-labelledby="h-hist">
     <h2 id="h-hist">Lançamentos</h2>
     <div class="seg" role="group" aria-label="Filtro"><button type="button" id="f-all" aria-pressed="true">Todos</button><button type="button" id="f-leg" aria-pressed="false">Só este trecho</button></div>
     <ul class="list" id="list"></ul>
     <p class="bk" id="bk" hidden>Faça um backup para não perder seus lançamentos.</p>
     <div class="tools">
+      <button class="ghost" id="pdf" type="button">Relatório em PDF</button>
+      <button class="ghost" id="route" type="button">Roteiro para imprimir</button>
       <button class="ghost" id="copy" type="button">Copiar resumo</button>
       <button class="ghost" id="share" type="button" hidden>Enviar backup</button>
       <button class="ghost" id="exp-json" type="button">Backup (.json)</button>
@@ -224,11 +267,12 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
         <label>Preço da gasolina (R$/l)<input id="c-price" inputmode="decimal" placeholder="6,50"></label>
       </div>
       <label>Orçamento total da viagem (R$)<input id="c-budget" inputmode="decimal" placeholder="ex.: 3000"></label>
-      <p class="ver">Versão 3 · dezembro de 2026</p>
+      <p class="ver">Versão 4 · dezembro de 2026</p>
     </details>
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<div id="report" aria-hidden="true"></div>
 
 <script>
 const LEGS=[
@@ -444,7 +488,7 @@ function render(skipInputs){
   h+=`<tr class="total"><td>Total</td><td class="n">${brl(T.prev)}</td><td class="n">${brl(T.g)}</td><td class="n">${brl(T.o)}</td></tr></tbody>`;
   $("plan").innerHTML=h;
 
-  renderList();
+  renderList();renderCats();
   if(!skipInputs){$("c-odo").value=state.cfg.odo0||"";$("c-price").value=state.cfg.price?String(state.cfg.price).replace(".",","):"";$("c-budget").value=state.cfg.budget?String(state.cfg.budget).replace(".",","):""}
   const need=state.entries.length>0&&(!state.cfg.lastBackup||Date.now()-new Date(state.cfg.lastBackup).getTime()>864e5);
   $("bk").hidden=!need;
@@ -549,6 +593,65 @@ $("c-price").addEventListener("change",()=>{const v=num($("c-price").value);if(v
 $("c-budget").addEventListener("change",()=>{const v=num($("c-budget").value);state.cfg.budget=v>0?v:null;saveLocal();pushCfg();render(true)});
 $("f-all").onclick=()=>{onlyLeg=false;$("f-all").setAttribute("aria-pressed","true");$("f-leg").setAttribute("aria-pressed","false");renderList()};
 $("f-leg").onclick=()=>{onlyLeg=true;$("f-all").setAttribute("aria-pressed","false");$("f-leg").setAttribute("aria-pressed","true");renderList()};
+
+
+/* ---------- categorias ---------- */
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function catTotals(){const t={};state.entries.forEach(e=>{t[e.type]=(t[e.type]||0)+e.value});return t}
+function renderCats(){
+  const T=catTotals(),tot=Object.values(T).reduce((a,b)=>a+b,0),box=$("cats");box.innerHTML="";
+  if(!tot){const d=document.createElement("div");d.className="empty";d.textContent="Os gastos por categoria aparecem aqui.";box.append(d);return}
+  TYPES.filter(([k])=>T[k]>0).sort((a,b)=>T[b[0]]-T[a[0]]).forEach(([k,n])=>{
+    const pct=T[k]/tot*100;
+    const c=document.createElement("div");c.className="cat";
+    c.innerHTML='<div class="top"><span>'+esc(n)+' <small>'+fmt(pct,0)+'%</small></span><span>'+brl(T[k])+'</span></div><div class="meter"><i style="width:'+pct.toFixed(1)+'%"></i></div>';
+    box.append(c);
+  });
+}
+
+/* ---------- relatório e roteiro para imprimir ---------- */
+function buildReport(mode){
+  const R=$("report"),S=stats(),now=new Date().toLocaleDateString("pt-BR");
+  let h="";
+  if(mode==="route"){
+    h+='<h1>Roteiro da viagem</h1><p class="rp-sub">Brasília → Matias Barbosa → Cabo Frio → São Joaquim de Bicas → Brasília · Kicks 13 km/l · impresso em '+now+'</p>';
+    LEGS.forEach((l,i)=>{
+      h+='<section class="rp-leg"><h2>'+esc(l.n)+'<span>'+esc(l.s)+'</span></h2>';
+      if(i!==2)h+='<p class="rp-sub">Previsto: combustível '+brl(l.fuel)+' · pedágio '+brl(l.toll)+'</p>';
+      h+='<table class="rp-t"><tbody>';
+      STOPS[i].forEach(s=>{h+='<tr><td class="ck"><span class="bx"></span></td><td class="tm">'+esc(s.t)+'</td><td><b>'+esc(s.n)+'</b>'+(s.f?' · <i>abastecer</i>':'')+'<br>'+esc(s.d)+'</td></tr>'});
+      h+='</tbody></table></section>';
+    });
+    h+='<p class="rp-foot">Valores estimados com gasolina a R$ 6,50/l e consumo de 13 km/l. Pedágios aproximados: confira na praça. Sexta 05/02 é véspera de Carnaval: saia cedo.</p>';
+  }else{
+    h+='<h1>Diário de bordo · relatório da viagem</h1><p class="rp-sub">Brasília ⇄ Cabo Frio · gerado em '+now+'</p>';
+    const kmTxt=S.km!=null?fmt(S.km)+' km':'—';
+    h+='<div class="rp-kpi"><div><small>Gasto total</small><b>'+brl(S.total)+'</b></div><div><small>Km rodados</small><b>'+kmTxt+'</b></div><div><small>Consumo real</small><b>'+(S.kml?fmt(S.kml,1)+' km/l':'—')+'</b></div><div><small>Custo por km</small><b>'+(S.km>0&&S.total>0?brl2(S.total/S.km):'—')+'</b></div></div>';
+    if(state.cfg.budget>0){const B=state.cfg.budget;h+='<p class="rp-sub" style="margin-top:3mm">Orçamento: '+brl(B)+' · '+(S.total<=B?'restam '+brl(B-S.total):'estourou em '+brl(S.total-B))+'</p>'}
+    h+='<h2>Previsto x gasto por trecho</h2><table class="rp-t">'+$("plan").innerHTML+'</table>';
+    const T=catTotals(),tot=Object.values(T).reduce((a,b)=>a+b,0);
+    h+='<h2>Gastos por categoria</h2><table class="rp-t"><thead><tr><th>Categoria</th><th class="n">Valor</th><th class="n">%</th></tr></thead><tbody>';
+    TYPES.filter(([k])=>T[k]>0).sort((a,b)=>T[b[0]]-T[a[0]]).forEach(([k,n])=>{h+='<tr><td>'+esc(n)+'</td><td class="n">'+brl(T[k])+'</td><td class="n">'+fmt(T[k]/tot*100,0)+'%</td></tr>'});
+    h+='<tr class="total"><td>Total</td><td class="n">'+brl(tot)+'</td><td class="n">100%</td></tr></tbody></table>';
+    h+='<h2>Lançamentos</h2>';
+    if(!state.entries.length)h+='<p class="rp-sub">Nenhum lançamento.</p>';
+    else{
+      h+='<table class="rp-t"><thead><tr><th>Data</th><th>Trecho</th><th>Tipo</th><th>Detalhe</th><th class="n">Valor</th></tr></thead><tbody>';
+      sortedAsc().forEach(e=>{
+        const d=new Date(e.ts),bits=[];
+        if(e.liters)bits.push(fmt(e.liters,1)+' l'+(e.full===false?' (parcial)':''));
+        if(e.odo)bits.push(fmt(e.odo)+' km');
+        if(e.note)bits.push(e.note);
+        h+='<tr><td>'+d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+' '+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+'</td><td>'+esc(SHORT[e.leg])+'</td><td>'+esc(TNAME[e.type])+'</td><td>'+esc(bits.join(' · '))+'</td><td class="n">'+brl2(e.value)+'</td></tr>';
+      });
+      h+='<tr class="total"><td colspan="4">Total</td><td class="n">'+brl2(S.total)+'</td></tr></tbody></table>';
+    }
+  }
+  R.innerHTML=h;
+}
+function doPrint(mode){buildReport(mode);setTimeout(()=>{try{window.print()}catch(e){toast("Não consegui abrir a impressão neste navegador")}},80)}
+$("pdf").onclick=()=>doPrint("full");
+$("route").onclick=()=>doPrint("route");
 
 /* ---------- resumo, backup, planilha ---------- */
 const sortedAsc=()=>[...state.entries].sort((a,b)=>a.ts.localeCompare(b.ts));
