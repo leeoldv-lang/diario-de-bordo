@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diário de Bordo · Km e Gastos na Estrada</title>
 <meta name="claude:search" content="Diário de bordo de viagem de carro: registra abastecimentos, pedágios, comida e outros gastos por trecho, com odômetro. Calcula gasto total, km rodados, consumo real em km/l e compara o previsto com o gasto. Visual claro e simples para celular, parecido com um caderno de despesas de viagem.">
+<meta name="theme-color" content="#14213D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -82,6 +86,14 @@ input:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px var(--tea
 .ghost:hover{border-color:var(--ink)}
 details{margin-top:14px;background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);padding:4px 14px}
 summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.chk{display:flex;align-items:center;gap:12px;min-height:48px;margin:0 0 12px;font-size:16px;color:var(--ink);font-weight:600;cursor:pointer}
+.chk input{width:26px;height:26px;margin:0;min-height:0;flex:none;padding:0}
+.fhint{font-size:14px;color:var(--ink-2);min-height:20px;margin:-4px 0 10px}
+.fhint.warn{color:var(--danger);font-weight:600}
+.btns{display:flex;flex-direction:column;align-items:flex-end}
+.badge{display:inline-block;font:600 11.5px Inter;background:var(--accent-bg);color:#7A3A0C;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.editing{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-bg)}
+.cancel{margin-top:10px;width:100%}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -113,12 +125,16 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
         <label>Valor (R$)<input id="f-val" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
         <label id="l-lit">Litros<input id="f-lit" inputmode="decimal" autocomplete="off" placeholder="0,0"></label>
       </div>
+      <p class="fhint" id="fhint" aria-live="polite"></p>
+      <label class="chk" id="l-full"><input type="checkbox" id="f-full" checked> Tanque cheio</label>
       <div class="row">
         <label>Odômetro (km) <span class="hint">opcional</span><input id="f-odo" inputmode="numeric" autocomplete="off" placeholder="ex.: 54320"></label>
-        <label id="l-note">Posto / local<input id="f-note" autocomplete="off" placeholder="ex.: Paracatu"></label>
+        <label id="l-note">Posto<input id="f-note" autocomplete="off" placeholder="ex.: Paracatu"></label>
       </div>
+      <label>Data e hora <span class="hint">vazio = agora</span><input id="f-when" type="datetime-local"></label>
       <p class="err" id="err" role="alert"></p>
       <button class="go" id="go" type="submit">Salvar lançamento</button>
+      <button class="ghost cancel" id="cancel" type="button" hidden>Cancelar edição</button>
     </form>
   </section>
 
@@ -133,6 +149,10 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
     <ul class="list" id="list"></ul>
     <div class="tools">
       <button class="ghost" id="copy" type="button">Copiar resumo</button>
+      <button class="ghost" id="exp-json" type="button">Backup (.json)</button>
+      <button class="ghost" id="exp-csv" type="button">Planilha (.csv)</button>
+      <button class="ghost" id="imp-btn" type="button">Importar backup</button>
+      <input id="imp" type="file" accept=".json,application/json" hidden>
     </div>
     <details>
       <summary>Ajustes</summary>
@@ -158,11 +178,14 @@ const TYPES=[["fuel","Combustível"],["toll","Pedágio"],["food","Comida"],["pet
 const TNAME=Object.fromEntries(TYPES);
 const KEY="diario-bordo:v1";
 const $=id=>document.getElementById(id);
-const brl=v=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",minimumFractionDigits:v%1?2:0}).format(v||0);
+const brl=v=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",minimumFractionDigits:Math.round(v*100)%100?2:0}).format(v||0);
 const num=s=>{const t=String(s||"").trim().replace(/\./g,"").replace(",",".");const v=parseFloat(t);return isFinite(v)?v:NaN};
+const brl2=v=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v||0);
 const fmt=(v,d=0)=>new Intl.NumberFormat("pt-BR",{maximumFractionDigits:d,minimumFractionDigits:d}).format(v);
+const pad=n=>String(n).padStart(2,"0");
+const toLocalInput=iso=>{const d=new Date(iso);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
 
-let state={entries:[],cfg:{odo0:null,price:6.5}},leg=0,type="fuel";
+let state={entries:[],cfg:{odo0:null,price:6.5}},leg=0,type="fuel",editingId=null;
 let remote=null;
 
 /* ---------- armazenamento: banco da página (se houver) + cópia local ---------- */
@@ -173,15 +196,13 @@ async function initRemote(){
     if(!window.claude||!claude.use)return;
     const db=await claude.use("db"); if(!db)return;
     remote=db;
-    const t=setTimeout(()=>{},10000);
     db.collection("gastos").onSnapshot(snap=>{
-      clearTimeout(t);
       if(snap.metadata&&snap.metadata.fromCache&&state.entries.length)return;
       const rows=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
       if(rows.length||!(snap.metadata&&snap.metadata.fromCache)){
         const ids=new Set(rows.map(r=>r.id));
         const onlyLocal=state.entries.filter(e=>!ids.has(e.id)&&e._local);
-        state.entries=rows.concat(onlyLocal);saveLocal();render();
+        state.entries=rows.concat(onlyLocal);saveLocal();render(true);
       }
     },()=>{});
     db.doc("cfg/main").onSnapshot(s=>{if(s.exists){state.cfg=Object.assign(state.cfg,s.data());saveLocal();render(true)}},()=>{});
@@ -189,7 +210,7 @@ async function initRemote(){
 }
 async function pushEntry(e){
   if(!remote){e._local=true;return}
-  try{const {id,_local,...data}=e;await remote.doc("gastos/"+id).set(data)}catch(err){e._local=true}
+  try{const {id,_local,...data}=e;await remote.doc("gastos/"+id).set(data);delete e._local}catch(err){e._local=true}
 }
 async function dropEntry(id){if(remote){try{await remote.doc("gastos/"+id).delete()}catch(e){}}}
 async function pushCfg(){if(remote){try{await remote.doc("cfg/main").set(state.cfg)}catch(e){}}}
@@ -200,9 +221,15 @@ function stats(){
   const odos=E.filter(e=>e.odo>0).map(e=>e.odo);
   const maxOdo=odos.length?Math.max(...odos):null;
   const km=(maxOdo!=null&&state.cfg.odo0>0)?Math.max(0,maxOdo-state.cfg.odo0):null;
-  const f=E.filter(e=>e.type==="fuel"&&e.odo>0&&e.liters>0).sort((a,b)=>a.odo-b.odo);
+  // consumo: entre o primeiro e o último tanque cheio com odômetro; soma os litros de tudo que foi abastecido depois do primeiro
+  const fuel=E.filter(e=>e.type==="fuel"&&e.liters>0).sort((a,b)=>a.ts.localeCompare(b.ts));
+  const fulls=fuel.filter(e=>e.full!==false&&e.odo>0);
   let kml=null;
-  if(f.length>=2){const dist=f[f.length-1].odo-f[0].odo,lit=f.slice(1).reduce((a,e)=>a+e.liters,0);if(dist>0&&lit>0)kml=dist/lit}
+  if(fulls.length>=2){
+    const a=fulls[0],z=fulls[fulls.length-1],dist=z.odo-a.odo;
+    const lit=fuel.filter(e=>e.ts>a.ts&&e.ts<=z.ts).reduce((t,e)=>t+e.liters,0);
+    if(dist>0&&lit>0)kml=dist/lit;
+  }
   return{total,km,kml,maxOdo};
 }
 
@@ -210,8 +237,8 @@ function stats(){
 function renderLegs(){
   $("legs").innerHTML="";
   LEGS.forEach((l,i)=>{const b=document.createElement("button");b.type="button";b.className="leg";b.setAttribute("aria-pressed",i===leg);
-    b.innerHTML="";const t=document.createElement("span");t.textContent=SHORT[i];const s=document.createElement("small");s.textContent=l.s;b.append(t,s);
-    b.onclick=()=>{leg=i;saveLocal();renderLegs();};$("legs").append(b)});
+    const t=document.createElement("span");t.textContent=SHORT[i];const s=document.createElement("small");s.textContent=l.s;b.append(t,s);
+    b.onclick=()=>{leg=i;saveLocal();renderLegs()};$("legs").append(b)});
 }
 function renderTypes(){
   $("types").innerHTML="";
@@ -219,11 +246,23 @@ function renderTypes(){
     b.onclick=()=>{type=k;renderTypes();adaptForm()};$("types").append(b)});
 }
 function adaptForm(){
-  $("l-lit").style.display=type==="fuel"?"":"none";
-  $("f-lit").closest(".row").style.gridTemplateColumns=type==="fuel"?"1fr 1fr":"1fr";
+  const fuel=type==="fuel";
+  $("l-lit").style.display=fuel?"":"none";
+  $("l-full").style.display=fuel?"":"none";
+  $("f-lit").closest(".row").style.gridTemplateColumns=fuel?"1fr 1fr":"1fr";
   const ph={fuel:"ex.: Paracatu",toll:"ex.: Paracatu",food:"ex.: Almoço",pet:"ex.: Ração",stay:"ex.: Diária",other:"descrição"}[type];
   $("f-note").placeholder=ph;
-  $("l-note").firstChild.textContent=type==="fuel"?"Posto":"Descrição";
+  $("l-note").firstChild.textContent=fuel?"Posto":"Descrição";
+  fuelHint();
+}
+function fuelHint(){
+  const h=$("fhint");h.className="fhint";h.textContent="";
+  if(type!=="fuel")return;
+  const v=num($("f-val").value),l=num($("f-lit").value),p=state.cfg.price>0?state.cfg.price:null;
+  if(v>0&&l>0){
+    const ppl=v/l;h.textContent="Preço pago: "+brl2(ppl)+" por litro";
+    if(p&&ppl>p*1.1){h.classList.add("warn");h.textContent+=" · acima dos "+brl2(p)+" previstos"}
+  }else if(v>0&&p){h.textContent="≈ "+fmt(v/p,1)+" litros a "+brl2(p)+"/l (preço dos Ajustes)"}
 }
 function render(skipInputs){
   const S=stats();
@@ -231,13 +270,12 @@ function render(skipInputs){
   $("s-km").innerHTML=(S.km!=null?fmt(S.km):"—")+" <small>km</small>";
   $("s-kml").innerHTML=(S.kml?fmt(S.kml,1):"—")+" <small>km/l</small>";
   const parts=[];
-  if(state.cfg.odo0>0===false)parts.push("Informe o odômetro de saída em Ajustes para contar os km.");
+  if(!(state.cfg.odo0>0))parts.push("Informe o odômetro de saída em Ajustes para contar os km.");
   if(S.kml)parts.push("Meta do Kicks: 13 km/l ("+(S.kml>=13?"acima":"abaixo")+" da meta).");
-  else parts.push("O consumo aparece após 2 abastecimentos com odômetro e tanque cheio.");
+  else parts.push("O consumo aparece após 2 abastecimentos de tanque cheio com odômetro.");
   if(S.km>0&&S.total>0)parts.push("Custo médio: "+brl(S.total/S.km)+" por km.");
   $("s-note").textContent=parts.join(" ");
 
-  // previsto x gasto
   const rows=LEGS.map((l,i)=>{
     const es=state.entries.filter(e=>e.leg===i);
     const g=es.filter(e=>e.type==="fuel"||e.type==="toll").reduce((a,e)=>a+e.value,0);
@@ -251,7 +289,6 @@ function render(skipInputs){
   h+=`<tr class="total"><td>Total</td><td class="n">${brl(T.prev)}</td><td class="n">${brl(T.g)}</td><td class="n">${brl(T.o)}</td></tr></tbody>`;
   $("plan").innerHTML=h;
 
-  // lista
   const L=$("list");L.innerHTML="";
   const sorted=[...state.entries].sort((a,b)=>b.ts.localeCompare(a.ts));
   if(!sorted.length){const li=document.createElement("li");li.className="empty";li.textContent="Nenhum lançamento ainda. Salve o primeiro abastecimento, pedágio ou gasto.";L.append(li)}
@@ -259,6 +296,7 @@ function render(skipInputs){
     const li=document.createElement("li");li.className="item";
     const left=document.createElement("div");
     const b=document.createElement("b");b.textContent=TNAME[e.type]||"Gasto";
+    if(e.type==="fuel"&&e.full===false){const g=document.createElement("span");g.className="badge";g.textContent="parcial";b.append(g)}
     const m=document.createElement("div");m.className="meta";
     const d=new Date(e.ts);
     const bits=[d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}),SHORT[e.leg]];
@@ -268,13 +306,41 @@ function render(skipInputs){
     m.textContent=bits.join(" · ");
     left.append(b,m);
     const v=document.createElement("div");v.className="val";v.textContent=brl(e.value);
+    const bx=document.createElement("div");bx.className="btns";
+    const ed=document.createElement("button");ed.className="del";ed.type="button";ed.textContent="Editar";ed.setAttribute("aria-label","Editar lançamento de "+(TNAME[e.type]||"gasto"));
+    ed.onclick=()=>startEdit(e.id);
     const x=document.createElement("button");x.className="del";x.type="button";x.textContent="Apagar";x.setAttribute("aria-label","Apagar lançamento de "+(TNAME[e.type]||"gasto"));
-    x.onclick=()=>{if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Confirmar";x.style.color="#B3261E";clearTimeout(x._t);x._t=setTimeout(()=>{x.dataset.sure="";x.textContent="Apagar";x.style.color=""},3000);return}state.entries=state.entries.filter(z=>z.id!==e.id);saveLocal();dropEntry(e.id);render(true);toast("Lançamento apagado")};
-    li.append(left,v,x);L.append(li);
+    x.onclick=()=>{if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Confirmar";x.style.color="#B3261E";clearTimeout(x._t);x._t=setTimeout(()=>{x.dataset.sure="";x.textContent="Apagar";x.style.color=""},3000);return}
+      state.entries=state.entries.filter(z=>z.id!==e.id);if(editingId===e.id)endEdit();saveLocal();dropEntry(e.id);render(true);toast("Lançamento apagado")};
+    bx.append(ed,x);
+    li.append(left,v,bx);L.append(li);
   });
   if(!skipInputs){$("c-odo").value=state.cfg.odo0||"";$("c-price").value=state.cfg.price?String(state.cfg.price).replace(".",","):""}
 }
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2200)}
+
+/* ---------- editar ---------- */
+function startEdit(id){
+  const e=state.entries.find(z=>z.id===id);if(!e)return;
+  editingId=id;type=e.type;leg=Math.min(Math.max(e.leg|0,0),LEGS.length-1);
+  renderLegs();renderTypes();adaptForm();
+  $("f-val").value=String(e.value).replace(".",",");
+  $("f-lit").value=e.liters?String(e.liters).replace(".",","):"";
+  $("f-odo").value=e.odo||"";
+  $("f-note").value=e.note||"";
+  $("f-full").checked=e.full!==false;
+  $("f-when").value=toLocalInput(e.ts);
+  $("go").textContent="Salvar alterações";$("cancel").hidden=false;$("form").classList.add("editing");
+  fuelHint();$("err").textContent="";
+  $("form").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function endEdit(){
+  editingId=null;
+  ["f-val","f-lit","f-odo","f-note","f-when"].forEach(i=>$(i).value="");$("f-full").checked=true;
+  $("go").textContent="Salvar lançamento";$("cancel").hidden=true;$("form").classList.remove("editing");fuelHint();
+}
+$("cancel").onclick=()=>{endEdit();$("err").textContent=""};
+["f-val","f-lit"].forEach(i=>$(i).addEventListener("input",fuelHint));
 
 $("form").addEventListener("submit",async ev=>{
   ev.preventDefault();
@@ -284,24 +350,77 @@ $("form").addEventListener("submit",async ev=>{
   if(!(value>0)){$("err").textContent="Informe o valor em reais, por exemplo 180,50.";$("f-val").focus();return}
   if(type==="fuel"&&$("f-lit").value.trim()&&!(liters>0)){$("err").textContent="Os litros precisam ser um número, por exemplo 28,4.";$("f-lit").focus();return}
   if($("f-odo").value.trim()&&!(odo>0)){$("err").textContent="O odômetro precisa ser um número, por exemplo 54320.";$("f-odo").focus();return}
+  let ts;
+  if($("f-when").value){const d=new Date($("f-when").value);if(isNaN(d)){$("err").textContent="Data e hora inválidas.";return}ts=d.toISOString()}
   $("err").textContent="";
-  const e={id:"e"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:new Date().toISOString(),leg,type,value,note:$("f-note").value.trim()};
-  if(liters>0)e.liters=liters;if(odo>0)e.odo=odo;
-  state.entries.push(e);saveLocal();render(true);
-  ["f-val","f-lit","f-odo","f-note"].forEach(i=>$(i).value="");
-  toast(TNAME[type]+" salvo: "+brl(value));
+  const base={ts:ts||new Date().toISOString(),leg,type,value,note:$("f-note").value.trim()};
+  if(liters>0)base.liters=liters;if(odo>0)base.odo=odo;
+  if(type==="fuel")base.full=$("f-full").checked;
+  let e;
+  if(editingId){
+    const old=state.entries.find(z=>z.id===editingId);
+    e=Object.assign({id:editingId},base);
+    if(!ts)e.ts=old?old.ts:base.ts;
+    state.entries=state.entries.map(z=>z.id===editingId?e:z);
+    endEdit();toast("Alterações salvas");
+  }else{
+    e=Object.assign({id:"e"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)},base);
+    state.entries.push(e);
+    endEdit();toast(TNAME[type]+" salvo: "+brl(value));
+  }
+  saveLocal();render(true);
   await pushEntry(e);saveLocal();
 });
 $("c-odo").addEventListener("change",()=>{const v=num($("c-odo").value);state.cfg.odo0=v>0?v:null;saveLocal();pushCfg();render(true)});
-$("c-price").addEventListener("change",()=>{const v=num($("c-price").value);if(v>0)state.cfg.price=v;saveLocal();pushCfg()});
+$("c-price").addEventListener("change",()=>{const v=num($("c-price").value);if(v>0)state.cfg.price=v;saveLocal();pushCfg();fuelHint()});
+
+/* ---------- resumo, backup, planilha ---------- */
+const sortedAsc=()=>[...state.entries].sort((a,b)=>a.ts.localeCompare(b.ts));
 $("copy").addEventListener("click",async()=>{
   const S=stats();
   const t=["Diário de bordo",`Gasto total: ${brl(S.total)}`,`Km rodados: ${S.km!=null?fmt(S.km):"—"}`,`Consumo real: ${S.kml?fmt(S.kml,1)+" km/l":"—"}`,"",
-    ...[...state.entries].sort((a,b)=>a.ts.localeCompare(b.ts)).map(e=>`${new Date(e.ts).toLocaleDateString("pt-BR")} | ${SHORT[e.leg]} | ${TNAME[e.type]} | ${brl(e.value)}${e.liters?" | "+fmt(e.liters,1)+" l":""}${e.odo?" | "+fmt(e.odo)+" km":""}${e.note?" | "+e.note:""}`)].join("\n");
+    ...sortedAsc().map(e=>`${new Date(e.ts).toLocaleDateString("pt-BR")} | ${SHORT[e.leg]} | ${TNAME[e.type]} | ${brl(e.value)}${e.liters?" | "+fmt(e.liters,1)+" l":""}${e.odo?" | "+fmt(e.odo)+" km":""}${e.note?" | "+e.note:""}`)].join("\n");
   try{await navigator.clipboard.writeText(t);toast("Resumo copiado")}catch(e){toast("Não consegui copiar neste navegador")}
+});
+function download(name,text,mime){
+  try{const b=new Blob([text],{type:mime});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);toast("Arquivo gerado: "+name)}
+  catch(e){toast("Não consegui gerar o arquivo neste navegador")}
+}
+const stamp=()=>new Date().toISOString().slice(0,10);
+$("exp-json").onclick=()=>{
+  const clean=state.entries.map(({_local,...r})=>r);
+  download("diario-de-bordo-"+stamp()+".json",JSON.stringify({v:1,entries:clean,cfg:state.cfg},null,1),"application/json");
+};
+$("exp-csv").onclick=()=>{
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const dec=v=>v==null||v===""?"":String(v).replace(".",",");
+  const head=["data","hora","trecho","tipo","valor","litros","odometro","tanque_cheio","obs"];
+  const lines=[head.join(";")].concat(sortedAsc().map(e=>{
+    const d=new Date(e.ts);
+    return [q(d.toLocaleDateString("pt-BR")),q(d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})),q(SHORT[e.leg]),q(TNAME[e.type]),dec(e.value),dec(e.liters),e.odo||"",e.type==="fuel"?(e.full===false?"nao":"sim"):"",q(e.note)].join(";");
+  }));
+  download("diario-de-bordo-"+stamp()+".csv","﻿"+lines.join("\r\n"),"text/csv;charset=utf-8");
+};
+$("imp-btn").onclick=()=>$("imp").click();
+$("imp").addEventListener("change",async()=>{
+  const f=$("imp").files[0];$("imp").value="";if(!f)return;
+  try{
+    const r=JSON.parse(await f.text());
+    if(!r||!Array.isArray(r.entries))throw new Error("formato");
+    const ids=new Set(state.entries.map(e=>e.id));let n=0;
+    r.entries.forEach(x=>{
+      if(!x||typeof x.id!=="string"||typeof x.ts!=="string"||!(x.value>0)||!TNAME[x.type]||ids.has(x.id))return;
+      const e={id:x.id,ts:x.ts,leg:Math.min(Math.max(x.leg|0,0),LEGS.length-1),type:x.type,value:+x.value,note:String(x.note||"").slice(0,120)};
+      if(x.liters>0)e.liters=+x.liters;if(x.odo>0)e.odo=+x.odo;if(x.type==="fuel"&&x.full===false)e.full=false;
+      state.entries.push(e);ids.add(e.id);n++;pushEntry(e);
+    });
+    if(!(state.cfg.odo0>0)&&r.cfg&&r.cfg.odo0>0)state.cfg.odo0=+r.cfg.odo0;
+    saveLocal();render();toast(n?n+" lançamento(s) importado(s)":"Nada novo para importar");
+  }catch(e){toast("Arquivo de backup inválido")}
 });
 
 loadLocal();renderLegs();renderTypes();adaptForm();render();initRemote();
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 </script>
 </body>
 </html>
