@@ -178,6 +178,19 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
  .rp-foot{margin-top:6mm;color:#44506A;font-size:9pt}
  .over{color:#B3261E!important}
 }
+
+.pill{display:flex;align-items:center;gap:10px;min-height:46px;max-width:100%;margin-top:14px;padding:0 16px;border:1.5px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer;text-align:left}
+.pill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ink-2)}
+.dot.ok{background:var(--teal)}.dot.pend{background:var(--accent)}.dot.err{background:var(--danger)}
+dialog{border:0;border-radius:16px;padding:0;width:min(480px,92vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(10,15,30,.55)}
+.dlg-in{padding:18px;max-height:86vh;overflow:auto}
+.dlg-in h3{font:700 16px 'Space Grotesk',system-ui,sans-serif;margin:20px 0 8px}
+.wide{width:100%;margin-top:10px}
+.dlg-in label{margin-top:14px}.dlg-in .sub{margin-bottom:6px}
+.codebox{margin:12px 0;padding:14px;border:1.5px dashed var(--line);border-radius:12px;text-align:center;background:var(--bg)}
+.codebox code{font:700 17px 'Space Grotesk',system-ui,sans-serif;letter-spacing:.04em;word-break:break-all}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -187,6 +200,7 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
     <h1>Diário de bordo</h1>
     <p class="sub">Brasília → Matias Barbosa → Cabo Frio → São Joaquim de Bicas · Kicks 13 km/l</p>
     <div class="tip" id="tip" hidden><span>Para não perder seus dados no iPhone, toque em Compartilhar e em Adicionar à Tela de Início.</span><button type="button" id="tip-x" aria-label="Fechar aviso">Fechar</button></div>
+    <button type="button" class="pill" id="pill"><span class="dot" id="pdot"></span><span id="ptxt"></span></button>
     <div class="legs" id="legs" role="group" aria-label="Trecho da viagem"></div>
     <label class="chk"><input type="checkbox" id="auto" checked> Escolher o trecho pela data</label>
   </header>
@@ -267,10 +281,50 @@ summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:p
         <label>Preço da gasolina (R$/l)<input id="c-price" inputmode="decimal" placeholder="6,50"></label>
       </div>
       <label>Orçamento total da viagem (R$)<input id="c-budget" inputmode="decimal" placeholder="ex.: 3000"></label>
-      <p class="ver">Versão 4 · dezembro de 2026</p>
+      <p class="ver">Versão 5 · dezembro de 2026</p>
     </details>
   </section>
 </main>
+<dialog id="dlg" aria-labelledby="dlg-h">
+  <div class="dlg-in">
+    <h2 id="dlg-h">Viagem em grupo</h2>
+    <div id="d-none">
+      <p class="sub">Compartilhe os gastos do carro com quem viaja com você. Quem tiver o código vê e edita tudo, então passe só para quem está no carro.</p>
+      <label>Seu nome<input id="d-user" autocomplete="given-name" placeholder="ex.: Leonardo"></label>
+      <h3>Entrar com um código</h3>
+      <label>Código da viagem<input id="d-code" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="KICKS-XXXX-XXXX-XXXX"></label>
+      <p class="hint" id="d-warn" hidden></p>
+      <button class="go" id="d-join" type="button">Entrar na viagem</button>
+      <h3>Criar uma viagem nova</h3>
+      <label>Nome do carro<input id="d-name" autocomplete="off" placeholder="ex.: Kicks"></label>
+      <button class="ghost wide" id="d-create" type="button">Criar e gerar código</button>
+    </div>
+    <div id="d-has" hidden>
+      <p class="sub" id="h-name"></p>
+      <div class="codebox"><code id="h-code"></code></div>
+      <div class="tools"><button class="ghost" id="h-copy" type="button">Copiar código</button><button class="ghost" id="h-share" type="button">Convidar</button></div>
+      <div id="h-broken" hidden>
+        <p class="bk">O código desta viagem foi trocado. Peça o novo código e digite abaixo.</p>
+        <label>Novo código<input id="h-newcode" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+        <button class="go" id="h-adopt" type="button">Usar este código</button>
+      </div>
+      <label>Seu nome<input id="h-user" autocomplete="given-name" placeholder="ex.: Leonardo"></label>
+      <label>Nome do carro<input id="h-nameinput" autocomplete="off"></label>
+      <button class="ghost wide" id="h-rename" type="button">Salvar nome do carro</button>
+      <details>
+        <summary>Trocar o código</summary>
+        <p class="hint">Quem já está na viagem precisará digitar o código novo.</p>
+        <label>Código novo<input id="h-changecode" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ex.: KICKS-CABOFRIO27"></label>
+        <button class="ghost wide" id="h-change" type="button">Trocar código</button>
+      </details>
+      <p class="ver" id="h-status"></p>
+      <button class="ghost wide" id="h-sync" type="button">Sincronizar agora</button>
+      <button class="ghost wide" id="h-leave" type="button">Sair da viagem neste aparelho</button>
+    </div>
+    <p class="err" id="d-err" role="alert"></p>
+    <button class="ghost wide" id="d-close" type="button">Fechar</button>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 <div id="report" aria-hidden="true"></div>
 
@@ -321,8 +375,7 @@ const fmt=(v,d=0)=>new Intl.NumberFormat("pt-BR",{maximumFractionDigits:d,minimu
 const pad=n=>String(n).padStart(2,"0");
 const toLocalInput=iso=>{const d=new Date(iso);return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes())};
 
-let state={entries:[],cfg:{odo0:null,price:6.5,budget:null,lastBackup:null},done:{},auto:true},leg=0,type="fuel",editingId=null,onlyLeg=false;
-let remote=null;
+let state={entries:[],cfg:{odo0:null,price:6.5,budget:null,lastBackup:null},done:{},auto:true,trip:null,user:"",tomb:{},dirty:{},cfgUpd:null,cfgDirty:false},leg=0,type="fuel",editingId=null,onlyLeg=false;
 
 /* trecho pela data */
 function legForDate(d){
@@ -341,32 +394,10 @@ function applyAuto(){
   if(l!=null&&l!==leg){leg=l;renderLegs();renderStops();render(true)}
 }
 
-/* ---------- armazenamento: banco da página (se houver) + cópia local ---------- */
-function loadLocal(){try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r){state.entries=r.entries||[];state.cfg=Object.assign(state.cfg,r.cfg||{});state.done=r.done||{};if(typeof r.auto==="boolean")state.auto=r.auto;if(typeof r.leg==="number")leg=Math.min(Math.max(r.leg,0),LEGS.length-1)}}catch(e){}}
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({entries:state.entries,cfg:state.cfg,done:state.done,auto:state.auto,leg}))}catch(e){}}
-async function initRemote(){
-  try{
-    if(!window.claude||!claude.use)return;
-    const db=await claude.use("db"); if(!db)return;
-    remote=db;
-    db.collection("gastos").onSnapshot(snap=>{
-      if(snap.metadata&&snap.metadata.fromCache&&state.entries.length)return;
-      const rows=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
-      if(rows.length||!(snap.metadata&&snap.metadata.fromCache)){
-        const ids=new Set(rows.map(r=>r.id));
-        const onlyLocal=state.entries.filter(e=>!ids.has(e.id)&&e._local);
-        state.entries=rows.concat(onlyLocal);saveLocal();render(true);
-      }
-    },()=>{});
-    db.doc("cfg/main").onSnapshot(s=>{if(s.exists){state.cfg=Object.assign(state.cfg,s.data());saveLocal();render(true)}},()=>{});
-  }catch(e){remote=null}
-}
-async function pushEntry(e){
-  if(!remote){e._local=true;return}
-  try{const {id,_local,...data}=e;await remote.doc("gastos/"+id).set(data);delete e._local}catch(err){e._local=true}
-}
-async function dropEntry(id){if(remote){try{await remote.doc("gastos/"+id).delete()}catch(e){}}}
-async function pushCfg(){if(remote){try{await remote.doc("cfg/main").set(state.cfg)}catch(e){}}}
+/* ---------- armazenamento local ---------- */
+function loadLocal(){try{const r=JSON.parse(localStorage.getItem(KEY)||"null");if(r){state.entries=r.entries||[];state.cfg=Object.assign(state.cfg,r.cfg||{});state.done=r.done||{};if(typeof r.auto==="boolean")state.auto=r.auto;if(typeof r.leg==="number")leg=Math.min(Math.max(r.leg,0),LEGS.length-1);
+  state.trip=r.trip||null;state.user=r.user||"";state.tomb=r.tomb||{};state.dirty=r.dirty||{};state.cfgUpd=r.cfgUpd||null;state.cfgDirty=!!r.cfgDirty}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify({entries:state.entries,cfg:state.cfg,done:state.done,auto:state.auto,leg,trip:state.trip,user:state.user,tomb:state.tomb,dirty:state.dirty,cfgUpd:state.cfgUpd,cfgDirty:state.cfgDirty}))}catch(e){}}
 
 /* ---------- cálculos ---------- */
 function stats(){
@@ -515,6 +546,7 @@ function renderList(){
     if(e.liters)bits.push(fmt(e.liters,1)+" l");
     if(e.odo)bits.push(fmt(e.odo)+" km");
     if(e.note)bits.push(e.note);
+    if(e.by&&state.trip)bits.push("por "+e.by);
     m.textContent=bits.join(" · ");
     left.append(b,m);
     const v=document.createElement("div");v.className="val";v.textContent=brl(e.value);
@@ -523,7 +555,7 @@ function renderList(){
     ed.onclick=()=>startEdit(e.id);
     const x=document.createElement("button");x.className="del";x.type="button";x.textContent="Apagar";x.setAttribute("aria-label","Apagar lançamento de "+(TNAME[e.type]||"gasto"));
     x.onclick=()=>{if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Confirmar";x.style.color="var(--danger)";clearTimeout(x._t);x._t=setTimeout(()=>{x.dataset.sure="";x.textContent="Apagar";x.style.color=""},3000);return}
-      state.entries=state.entries.filter(z=>z.id!==e.id);if(editingId===e.id)endEdit();saveLocal();dropEntry(e.id);render(true);toast("Lançamento apagado")};
+      state.entries=state.entries.filter(z=>z.id!==e.id);if(editingId===e.id)endEdit();markDeleted(e.id);render(true);toast("Lançamento apagado")};
     bx.append(ed,x);
     li.append(left,v,bx);L.append(li);
   });
@@ -570,13 +602,13 @@ $("form").addEventListener("submit",async ev=>{
   if(state.auto&&ts){const g=legForDate(new Date(ts));if(g!=null)l=g}
   const now=new Date().toISOString();
   const base={ts:ts||now,leg:l,type,value,note:$("f-note").value.trim(),upd:now};
-  if(liters>0)base.liters=liters;if(odo>0)base.odo=odo;
+  if(liters>0)base.liters=liters;if(odo>0)base.odo=odo;if(state.user)base.by=state.user;
   if(type==="fuel")base.full=$("f-full").checked;
   let e;
   if(editingId){
     const old=state.entries.find(z=>z.id===editingId);
     e=Object.assign({id:editingId},base);
-    if(!ts)e.ts=old?old.ts:base.ts;
+    if(!ts)e.ts=old?old.ts:base.ts;if(old&&old.by)e.by=old.by;
     state.entries=state.entries.map(z=>z.id===editingId?e:z);
     endEdit();toast("Alterações salvas");
   }else{
@@ -586,11 +618,11 @@ $("form").addEventListener("submit",async ev=>{
   }
   saveLocal();render(true);
   const B=state.cfg.budget;if(B>0){const t=stats().total;if(t>B)toast("Atenção: passou do orçamento da viagem");else if(t>=B*0.9)toast("Atenção: já usou 90% do orçamento")}
-  await pushEntry(e);saveLocal();
+  markDirty(e.id);
 });
-$("c-odo").addEventListener("change",()=>{const v=num($("c-odo").value);state.cfg.odo0=v>0?v:null;saveLocal();pushCfg();render(true)});
-$("c-price").addEventListener("change",()=>{const v=num($("c-price").value);if(v>0)state.cfg.price=v;saveLocal();pushCfg();fuelHint()});
-$("c-budget").addEventListener("change",()=>{const v=num($("c-budget").value);state.cfg.budget=v>0?v:null;saveLocal();pushCfg();render(true)});
+$("c-odo").addEventListener("change",()=>{const v=num($("c-odo").value);state.cfg.odo0=v>0?v:null;cfgChanged();render(true)});
+$("c-price").addEventListener("change",()=>{const v=num($("c-price").value);if(v>0)state.cfg.price=v;cfgChanged();fuelHint()});
+$("c-budget").addEventListener("change",()=>{const v=num($("c-budget").value);state.cfg.budget=v>0?v:null;cfgChanged();render(true)});
 $("f-all").onclick=()=>{onlyLeg=false;$("f-all").setAttribute("aria-pressed","true");$("f-leg").setAttribute("aria-pressed","false");renderList()};
 $("f-leg").onclick=()=>{onlyLeg=true;$("f-all").setAttribute("aria-pressed","false");$("f-leg").setAttribute("aria-pressed","true");renderList()};
 
@@ -672,10 +704,10 @@ $("exp-json").onclick=()=>{if(download("diario-de-bordo-"+stamp()+".json",backup
 $("exp-csv").onclick=()=>{
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
   const dec=v=>v==null||v===""?"":String(v).replace(".",",");
-  const head=["data","hora","trecho","tipo","valor","litros","odometro","tanque_cheio","obs"];
+  const head=["data","hora","trecho","tipo","valor","litros","odometro","tanque_cheio","obs","autor"];
   const lines=[head.join(";")].concat(sortedAsc().map(e=>{
     const d=new Date(e.ts);
-    return [q(d.toLocaleDateString("pt-BR")),q(d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})),q(SHORT[e.leg]),q(TNAME[e.type]),dec(e.value),dec(e.liters),e.odo||"",e.type==="fuel"?(e.full===false?"nao":"sim"):"",q(e.note)].join(";");
+    return [q(d.toLocaleDateString("pt-BR")),q(d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})),q(SHORT[e.leg]),q(TNAME[e.type]),dec(e.value),dec(e.liters),e.odo||"",e.type==="fuel"?(e.full===false?"nao":"sim"):"",q(e.note),q(e.by)].join(";");
   }));
   if(download("diario-de-bordo-"+stamp()+".csv","﻿"+lines.join("\r\n"),"text/csv;charset=utf-8"))toast("Planilha gerada");
 };
@@ -694,15 +726,198 @@ $("imp").addEventListener("change",async()=>{
     r.entries.forEach(x=>{
       if(!x||typeof x.id!=="string"||typeof x.ts!=="string"||!(x.value>0)||!TNAME[x.type])return;
       const e={id:x.id,ts:x.ts,leg:Math.min(Math.max(x.leg|0,0),LEGS.length-1),type:x.type,value:+x.value,note:String(x.note||"").slice(0,120)};
-      if(x.liters>0)e.liters=+x.liters;if(x.odo>0)e.odo=+x.odo;if(x.type==="fuel"&&x.full===false)e.full=false;if(typeof x.upd==="string")e.upd=x.upd;
+      if(x.liters>0)e.liters=+x.liters;if(x.odo>0)e.odo=+x.odo;if(x.type==="fuel"&&x.full===false)e.full=false;if(typeof x.upd==="string")e.upd=x.upd;if(typeof x.by==="string")e.by=x.by.slice(0,30);
       const cur=byId.get(e.id);
-      if(!cur){state.entries.push(e);byId.set(e.id,e);n++;pushEntry(e)}
-      else if(e.upd&&(!cur.upd||e.upd>cur.upd)){state.entries=state.entries.map(z=>z.id===e.id?e:z);byId.set(e.id,e);u++;pushEntry(e)}
+      if(!cur){state.entries.push(e);byId.set(e.id,e);n++;markDirty(e.id)}
+      else if(e.upd&&(!cur.upd||e.upd>cur.upd)){state.entries=state.entries.map(z=>z.id===e.id?e:z);byId.set(e.id,e);u++;markDirty(e.id)}
     });
     if(!(state.cfg.odo0>0)&&r.cfg&&r.cfg.odo0>0)state.cfg.odo0=+r.cfg.odo0;
     saveLocal();render();toast(n||u?n+" novo(s), "+u+" atualizado(s)":"Nada novo para importar");
   }catch(e){toast("Arquivo de backup inválido")}
 });
+
+/* ---------- sincronização em grupo ---------- */
+const SB_URL="https://dewtsdsqhsidcrhbgiey.supabase.co",SB_KEY="sb_publishable_ARfHV0a7m2iqfF3ogKgBbA_MPia2M_F";
+const ERR={not_found:"Código não encontrado. Confira com quem criou a viagem.",code_taken:"Esse código já está em uso. Escolha outro.",bad_code:"Código inválido: use de 8 a 40 letras, números ou hífen.",bad_name:"Informe um nome.",too_many:"Muitos lançamentos de uma vez."};
+const CODE_RE=/^[A-Z0-9-]{8,40}$/;
+const normCode=s=>String(s||"").toUpperCase().replace(/\s+/g,"").replace(/[^A-Z0-9-]/g,"");
+const tms=s=>{if(!s)return 0;const v=Date.parse(String(s).replace(/(\.\d{3})\d+/,"$1"));return isFinite(v)?v:0};
+function randCode(prefix){const al="ABCDEFGHJKMNPQRSTUVWXYZ23456789",b=new Uint8Array(12);crypto.getRandomValues(b);const t=[...b].map(x=>al[x%al.length]).join("");const p=normCode(prefix).replace(/-/g,"").slice(0,8)||"VIAGEM";return p+"-"+t.slice(0,4)+"-"+t.slice(4,8)+"-"+t.slice(8,12)}
+async function rpc(fn,args){
+  let r;
+  try{r=await fetch(SB_URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(args)})}
+  catch(e){throw Object.assign(new Error("offline"),{offline:true})}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const m=(j&&j.message)||("http "+r.status);throw Object.assign(new Error(m),{code:m,status:r.status})}
+  return j;
+}
+let syncing=false,syncTimer=null,syncErr=null;
+const nowISO=()=>new Date().toISOString();
+function markDirty(id){saveLocal();if(state.trip){state.dirty[id]=1;saveLocal();scheduleSync();renderPill()}}
+function markDeleted(id){state.tomb[id]=nowISO();if(state.trip){state.dirty[id]=1;scheduleSync();renderPill()}saveLocal()}
+function cfgChanged(){state.cfgUpd=nowISO();if(state.trip){state.cfgDirty=true;scheduleSync()}saveLocal()}
+function scheduleSync(ms){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(),ms==null?800:ms)}
+const typing=()=>{const a=document.activeElement;return !!a&&["c-odo","c-price","c-budget"].includes(a.id)};
+function validRemote(d){return d&&typeof d.ts==="string"&&TNAME[d.type]&&d.value>0}
+function applyRemote(res,sent){
+  const T=state.trip;let changed=false;
+  T.name=res.name;T.code=res.code;
+  (res.entries||[]).forEach(r=>{
+    const ru=tms(r.upd),i=state.entries.findIndex(z=>z.id===r.id),loc=i>=0?state.entries[i]:null;
+    const lu=loc?tms(loc.upd||loc.ts):(state.tomb[r.id]?tms(state.tomb[r.id]):-1);
+    if(ru<=lu)return;
+    if(r.deleted){if(loc){state.entries.splice(i,1);changed=true}state.tomb[r.id]=r.upd;delete state.dirty[r.id]}
+    else if(validRemote(r.data)){
+      const e=Object.assign({},r.data,{id:r.id,upd:r.upd});e.leg=Math.min(Math.max(e.leg|0,0),LEGS.length-1);
+      if(loc)state.entries[i]=e;else state.entries.push(e);
+      delete state.tomb[r.id];delete state.dirty[r.id];changed=true;
+    }
+  });
+  Object.keys(sent).forEach(id=>{const loc=state.entries.find(z=>z.id===id);const cur=loc?(loc.upd||loc.ts):state.tomb[id];if(cur===sent[id])delete state.dirty[id]});
+  if(res.cfg_upd&&tms(res.cfg_upd)>tms(state.cfgUpd)){
+    const c=res.cfg||{};
+    if(c.odo0!==undefined)state.cfg.odo0=c.odo0;
+    if(c.price!==undefined&&c.price!==null)state.cfg.price=c.price;
+    if(c.budget!==undefined)state.cfg.budget=c.budget;
+    state.cfgUpd=res.cfg_upd;state.cfgDirty=false;changed=true;
+  }
+  T.since=new Date(tms(res.server_time)-5000).toISOString();T.last=Date.now();
+  if(changed){saveLocal();render(typing())}
+}
+async function syncNow(manual){
+  const T=state.trip;if(!T||syncing)return;
+  if(T.broken&&!manual){renderPill();return}
+  syncing=true;renderPill();
+  try{
+    for(let loop=0;loop<8;loop++){
+      const ids=Object.keys(state.dirty).slice(0,400),sent={},push=[];
+      ids.forEach(id=>{
+        const e=state.entries.find(z=>z.id===id);
+        if(e){const {id:_i,upd,...data}=e;const u=upd||e.ts;sent[id]=u;push.push({id,data,upd:u})}
+        else if(state.tomb[id]){sent[id]=state.tomb[id];push.push({id,data:{},upd:state.tomb[id],deleted:true})}
+        else delete state.dirty[id];
+      });
+      const args={p_code:T.code,p_since:T.since||null,p_entries:push};
+      const cu=state.cfgUpd,cd=state.cfgDirty;
+      if(cd){args.p_cfg={odo0:state.cfg.odo0,price:state.cfg.price,budget:state.cfg.budget};args.p_cfg_upd=cu}
+      const res=await rpc("trip_sync",args);
+      applyRemote(res,sent);
+      if(cd&&state.cfgUpd===cu)state.cfgDirty=false;
+      T.broken=false;syncErr=null;
+      if(!Object.keys(state.dirty).length)break;
+    }
+  }catch(e){
+    if(e.offline)syncErr="offline";
+    else if(e.code==="not_found"){T.broken=true;syncErr="broken"}
+    else syncErr="erro";
+  }finally{syncing=false;saveLocal();renderPill();renderTripDialog();render(typing())}
+}
+function pillInfo(){
+  const T=state.trip;
+  if(!T)return{t:"Viagem em grupo: entrar ou criar",c:""};
+  const n=Object.keys(state.dirty).length;
+  if(T.broken)return{t:T.name+" · código mudou, toque aqui",c:"err"};
+  if(syncing)return{t:T.name+" · sincronizando…",c:"pend"};
+  if(syncErr==="offline"||(!navigator.onLine))return{t:T.name+" · sem conexão"+(n?" · "+n+" por enviar":""),c:"pend"};
+  if(syncErr)return{t:T.name+" · erro ao sincronizar, toque",c:"err"};
+  if(n)return{t:T.name+" · "+n+" por enviar",c:"pend"};
+  return{t:T.name+" · sincronizado"+(T.last?" às "+new Date(T.last).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):""),c:"ok"};
+}
+function renderPill(){const p=pillInfo();$("ptxt").textContent=p.t;$("pdot").className="dot "+p.c}
+function derr(m){$("d-err").textContent=m||""}
+function renderTripDialog(){
+  const T=state.trip;$("d-none").hidden=!!T;$("d-has").hidden=!T;
+  if(!T){
+    if(document.activeElement!==$("d-user"))$("d-user").value=state.user||"";
+    const n=state.entries.length;$("d-warn").hidden=!n;
+    $("d-warn").textContent=n?"Os "+n+" lançamentos que já estão neste aparelho serão enviados para a viagem.":"";
+    return;
+  }
+  $("h-name").textContent="Carro: "+T.name;$("h-code").textContent=T.code;
+  if(document.activeElement!==$("h-user"))$("h-user").value=state.user||"";
+  if(document.activeElement!==$("h-nameinput"))$("h-nameinput").value=T.name;
+  $("h-broken").hidden=!T.broken;
+  const n=Object.keys(state.dirty).length;
+  $("h-status").textContent=pillInfo().t.replace(T.name+" · ","")+(n&&!T.broken?"":"");
+}
+function openDlg(){renderTripDialog();derr("");const d=$("dlg");try{if(d.showModal&&!d.open)d.showModal()}catch(e){}}
+async function busy(btn,fn){const t=btn.textContent;btn.disabled=true;try{await fn()}finally{btn.disabled=false;btn.textContent=t}}
+function enterTrip(res,dirtyAll,cfgFirst){
+  state.trip={code:res.code,name:res.name,since:null};state.tomb={};state.dirty={};
+  if(dirtyAll)state.entries.forEach(e=>{state.dirty[e.id]=1});
+  if(cfgFirst){state.cfgUpd=nowISO();state.cfgDirty=true}
+  applyRemote(res,{});
+  saveLocal();renderPill();renderTripDialog();render(false);syncNow();
+}
+$("pill").onclick=openDlg;
+$("d-close").onclick=()=>$("dlg").close();
+$("d-user").addEventListener("change",()=>{state.user=$("d-user").value.trim().slice(0,30);saveLocal()});
+$("h-user").addEventListener("change",()=>{state.user=$("h-user").value.trim().slice(0,30);saveLocal();toast("Nome salvo")});
+$("d-join").onclick=()=>busy($("d-join"),async()=>{
+  derr("");state.user=$("d-user").value.trim().slice(0,30);
+  const c=normCode($("d-code").value);
+  if(!CODE_RE.test(c)){derr(ERR.bad_code);return}
+  try{const res=await rpc("trip_sync",{p_code:c,p_since:null,p_entries:[]});enterTrip(res,true,false);toast("Você entrou em "+res.name)}
+  catch(e){derr(e.offline?"Sem conexão. Tente de novo com internet.":(ERR[e.code]||"Não consegui entrar. Tente de novo."))}
+});
+$("d-create").onclick=()=>busy($("d-create"),async()=>{
+  derr("");state.user=$("d-user").value.trim().slice(0,30);
+  const name=$("d-name").value.trim().slice(0,40);
+  if(!name){derr("Dê um nome ao carro, por exemplo Kicks.");return}
+  try{
+    let code,out;
+    for(let k=0;k<3&&!out;k++){code=randCode(name);try{out=await rpc("trip_create",{p_code:code,p_name:name})}catch(e){if(e.code!=="code_taken")throw e}}
+    if(!out){derr("Não consegui gerar um código. Tente de novo.");return}
+    const res=await rpc("trip_sync",{p_code:out.code,p_since:null,p_entries:[]});
+    enterTrip(res,true,true);toast("Viagem criada. Compartilhe o código.");
+  }catch(e){derr(e.offline?"Sem conexão. Tente de novo com internet.":(ERR[e.code]||"Não consegui criar a viagem."))}
+});
+$("h-copy").onclick=async()=>{try{await navigator.clipboard.writeText(state.trip.code);toast("Código copiado")}catch(e){toast("Não consegui copiar. Selecione e copie o código.")}};
+$("h-share").onclick=async()=>{
+  const T=state.trip,link=location.origin+location.pathname+"#c="+T.code;
+  const text="Entre na viagem "+T.name+" no Diário de bordo.\nCódigo: "+T.code+"\n"+link;
+  try{if(navigator.share)await navigator.share({title:"Diário de bordo",text});else{await navigator.clipboard.writeText(text);toast("Convite copiado")}}
+  catch(e){if(e&&e.name!=="AbortError")toast("Não consegui compartilhar")}
+};
+$("h-rename").onclick=()=>busy($("h-rename"),async()=>{
+  derr("");const n=$("h-nameinput").value.trim().slice(0,40);
+  if(!n){derr(ERR.bad_name);return}
+  try{await rpc("trip_rename",{p_code:state.trip.code,p_name:n});state.trip.name=n;saveLocal();renderPill();renderTripDialog();toast("Nome salvo")}
+  catch(e){derr(e.offline?"Sem conexão.":(ERR[e.code]||"Não consegui salvar o nome."))}
+});
+$("h-change").onclick=()=>busy($("h-change"),async()=>{
+  derr("");const c=normCode($("h-changecode").value);
+  if(!CODE_RE.test(c)){derr(ERR.bad_code);return}
+  try{await rpc("trip_change_code",{p_code:state.trip.code,p_new:c});state.trip.code=c;state.trip.broken=false;$("h-changecode").value="";saveLocal();renderPill();renderTripDialog();toast("Código trocado. Avise o grupo.")}
+  catch(e){derr(e.offline?"Sem conexão.":(ERR[e.code]||"Não consegui trocar o código."))}
+});
+$("h-adopt").onclick=()=>busy($("h-adopt"),async()=>{
+  derr("");const c=normCode($("h-newcode").value);
+  if(!CODE_RE.test(c)){derr(ERR.bad_code);return}
+  state.trip.code=c;state.trip.broken=false;state.trip.since=null;saveLocal();
+  await syncNow(true);
+  if(state.trip.broken)derr(ERR.not_found);else{$("h-newcode").value="";toast("Código atualizado")}
+});
+$("h-sync").onclick=()=>{derr("");syncNow(true)};
+$("h-leave").onclick=()=>{
+  const b=$("h-leave"),n=Object.keys(state.dirty).length;
+  if(n){derr("Ainda há "+n+" lançamento(s) por enviar. Conecte à internet e sincronize antes de sair.");return}
+  if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Confirmar: sair e limpar este aparelho";clearTimeout(b._t);b._t=setTimeout(()=>{b.dataset.sure="";b.textContent="Sair da viagem neste aparelho"},4000);return}
+  state.trip=null;state.entries=[];state.tomb={};state.dirty={};state.cfgDirty=false;state.cfgUpd=null;syncErr=null;
+  b.dataset.sure="";b.textContent="Sair da viagem neste aparelho";
+  saveLocal();renderPill();renderTripDialog();render(false);toast("Você saiu da viagem. Os dados continuam salvos nela.");
+};
+function initSync(){
+  renderPill();
+  const m=(location.hash||"").match(/c=([A-Za-z0-9-]+)/);
+  if(m&&!state.trip){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}$("d-code").value=normCode(m[1]);openDlg()}
+  else if(m){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+  if(state.trip)syncNow();
+  setInterval(()=>{if(!document.hidden&&state.trip&&!state.trip.broken)syncNow()},20000);
+  window.addEventListener("online",()=>{if(state.trip)syncNow()});
+  window.addEventListener("offline",renderPill);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.trip)syncNow()});
+}
 
 /* ---------- iPhone: aviso de instalação e armazenamento persistente ---------- */
 (function(){
@@ -715,7 +930,7 @@ $("imp").addEventListener("change",async()=>{
   }catch(e){}
 })();
 
-loadLocal();$("auto").checked=state.auto;renderLegs();renderTypes();adaptForm();applyAuto();renderStops();render();initRemote();
+loadLocal();$("auto").checked=state.auto;renderLegs();renderTypes();adaptForm();applyAuto();renderStops();render();initSync();
 setInterval(applyAuto,60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)applyAuto()});
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
